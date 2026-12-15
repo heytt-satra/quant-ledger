@@ -1,0 +1,81 @@
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  validate:
+    uses: ./.github/workflows/ci.yml
+  image:
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    env:
+      REPO: ghcr.io/${{ github.repository }}
+    outputs:
+      digest: ${{ steps.push.outputs.digest }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d0d8abe699bfb85fec6de9f7adb5ae17292296ff
+        with:
+          version: '0.13.15'
+      - name: Build distribution and smoke test without network
+        run: |
+          test "v$(python -c 'import tomllib; print(tomllib.load(open("pyproject.toml","rb"))["project"]["version"])')" = "$GITHUB_REF_NAME"
+          mkdir dist
+          uv export --locked --no-dev --format cyclonedx1.5 -o dist/sbom.json
+          docker build --build-arg REVISION="$GITHUB_SHA" -t "$REPO:$GITHUB_REF_NAME" .
+          cid=$(docker create "$REPO:$GITHUB_REF_NAME")
+          docker cp "$cid:/wheel/." dist/
+          docker rm "$cid"
+          docker run --rm --read-only --network none --tmpfs /tmp:rw,size=256m --cap-drop ALL --entrypoint sh "$REPO:$GITHUB_REF_NAME" -ec 'quant-ledger run --demo --out /tmp/demo && quant-ledger verify /tmp/demo'
+      - name: Publish tested container
+        id: push
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$REPO:$GITHUB_REF_NAME"
+          docker logout ghcr.io
+          image=$(docker inspect --format='{{index .RepoDigests 0}}' "$REPO:$GITHUB_REF_NAME")
+          echo "$image" > dist/image.txt
+          echo "digest=${image##*@}" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: packages
+          path: dist/
+          if-no-files-found: error
+  historical:
+    needs: image
+    permissions:
+      contents: read
+      packages: read
+    uses: ./.github/workflows/batch.yml
+    with:
+      digest: ${{ needs.image.outputs.digest }}
+      dataset: historical
+  publish:
+    needs: historical
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish verified study and distribution
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd dist
+          test -s historical.zip
+          sha256sum * > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --title "Quant Ledger $GITHUB_REF_NAME" --notes "Verified 2022–2024 BTC/ETH research replay, Linux x86-64 CPython 3.13 wheel, Python dependency SBOM, and container digest. Extract historical.zip and open study/report.html. Simulated execution only." ./*

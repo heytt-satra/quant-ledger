@@ -1,0 +1,57 @@
+name: Cloud replay
+on:
+  workflow_dispatch:
+    inputs:
+      digest:
+        description: "Published GHCR sha256 digest, including sha256 prefix"
+        required: true
+        type: string
+      dataset:
+        description: "Source"
+        type: choice
+        options: [historical, demo]
+        default: historical
+  workflow_call:
+    inputs:
+      digest:
+        required: true
+        type: string
+      dataset:
+        required: true
+        type: string
+permissions:
+  contents: read
+  packages: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DIGEST: ${{ inputs.digest }}
+      SOURCE: ${{ inputs.dataset }}
+      REGISTRY: ghcr.io/${{ github.repository }}
+    steps:
+      - name: Pull exact release
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
+          [[ "$SOURCE" == historical || "$SOURCE" == demo ]]
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker pull "$REGISTRY@$DIGEST"
+          docker logout ghcr.io
+      - name: Run constrained batch and independently verify
+        run: |
+          mkdir -p output
+          runtime=(--rm --user "$(id -u):$(id -g)" --cap-drop ALL --security-opt no-new-privileges --read-only --tmpfs /tmp:rw,nosuid,size=256m --memory=2g --cpus=2)
+          docker run "${runtime[@]}" -v "$PWD/output:/out" "$REGISTRY@$DIGEST" run "--$SOURCE" --cache /tmp/cache --out /out/study
+          docker run "${runtime[@]}" --network none -v "$PWD/output:/out:ro" "$REGISTRY@$DIGEST" verify /out/study
+          echo "$REGISTRY@$DIGEST" > output/image.txt
+          (cd output && zip -qr "../$SOURCE.zip" study image.txt)
+          cat output/study/summary.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: verified-study
+          path: '*.zip'
+          if-no-files-found: error
+          retention-days: 30

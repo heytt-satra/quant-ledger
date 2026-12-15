@@ -1,0 +1,10 @@
+*
+!pyproject.toml
+!uv.lock
+!setup.py
+!src/
+!cpp/
+**/__pycache__
+**/*.pyd
+**/*.so
+**/*.egg-info
