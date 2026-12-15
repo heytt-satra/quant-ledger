@@ -14,6 +14,7 @@ import duckdb
 import numpy as np
 
 from .archive import LOCK, historical
+from .audit import reconcile
 from .data import fixture, parquet, read_bars
 from .engine import Config
 from .report import NAMES, render
@@ -45,13 +46,19 @@ def verify(root: Path):
     for file, digest in manifest["files"].items():
         if sha(root / file) != digest:
             raise ValueError(f"checksum mismatch: {file}")
+    bars = read_bars(root / "bars.parquet")
     initial = manifest["config"]["capital"]
     summary = json.loads((root / "summary.json").read_text())
     with duckdb.connect(config={"threads": 2}) as db:
+        db.execute("SET TimeZone='UTC'")
         for name in NAMES:
 
             def table(key, name=name):
-                return db.read_parquet(str(root / f"{name}_{key}.parquet")).df()
+                frame = db.read_parquet(str(root / f"{name}_{key}.parquet")).df()
+                for col in ("ts", "decision_ts"):
+                    if col in frame and len(frame):
+                        frame[col] = frame[col].astype("datetime64[ns, UTC]")
+                return frame
 
             book = table("ledger").sort_values("ts")
             attr = table("attribution")
@@ -64,6 +71,9 @@ def verify(root: Path):
                 len(orders) and not (orders.ts > orders.decision_ts).all()
             ):
                 raise ValueError("invalid event chronology")
+            reconcile(
+                bars, book, attr, orders, manifest["config"], 2 if name == "double_cost" else 1
+            )
             check(np.diff(np.r_[initial, book.nav]), book.net_pnl)
             check(
                 book.nav, book.cash + (attr.quantity * attr.close).groupby(attr.ts).sum().to_numpy()

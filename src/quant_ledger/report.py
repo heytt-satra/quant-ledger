@@ -6,7 +6,7 @@ import numpy as np
 
 from .research import Study
 
-NAMES = {"selected": "Walk-forward", "buy_hold": "Buy & hold", "double_cost": "Double costs"}
+NAMES = {"selected": "Walk-forward", "buy_hold": "Passive + stop", "double_cost": "Double costs"}
 COLORS = {"selected": "#087b69", "buy_hold": "#5466bd", "double_cost": "#c36a28"}
 
 
@@ -98,4 +98,4 @@ def render(study: Study, capital: float, source: str) -> str:
     {chart(study, "nav", capital)}<h2>Drawdown from peak</h2>{chart(study, "drawdown", capital)}</section>
     <section><h2>Walk-forward PnL by instrument</h2>{attrs.to_html(border=0, float_format=lambda v: f"{v:,.2f}")}</section>
     <section><h2>Selected lookbacks</h2>{folds.to_html(index=False, border=0, na_rep="—", float_format=lambda v: f"{v:.2f}")}</section>
-    <p>Simulated, long-only, next-open fills. Open inventory is marked at the final close. Costs include commissions, half-spread and impact. ES is the mean loss in the worst 5% of sessions. Historical results do not forecast future returns.</p></main></html>"""
+    <p>Simulated, long-only, next-open fills. The passive portfolio uses the same drawdown lock. Open inventory is marked at the final close. Costs include commissions, half-spread and impact. ES is the mean loss in the worst 5% of sessions. Historical results do not forecast future returns.</p></main></html>"""
