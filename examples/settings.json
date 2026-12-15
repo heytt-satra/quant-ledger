@@ -1,0 +1,15 @@
+{
+  "config": {
+    "capital": 100000,
+    "fee_bps": 5,
+    "half_spread_bps": 2,
+    "impact_bps": 10,
+    "participation": 0.02,
+    "max_weight": 0.5,
+    "max_gross": 0.95,
+    "drawdown_stop": 0.30,
+    "periods": 365,
+    "annual_rf": 0
+  },
+  "plan": {"train": 252, "gap": 1, "test": 63, "candidates": [10, 30, 60, 90]}
+}
