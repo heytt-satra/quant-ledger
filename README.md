@@ -6,3 +6,4 @@ A multi-asset research engine for testing trading rules against historical bars.
 
 1. Create a private repository, isolate Python 3.11–3.13 dependencies with uv and define the C++20 build contract. Use UTC sessions, close-time decisions, subsequent-open fills and one reporting currency. No live trading or broker credentials.
 2. Validate synchronized daily OHLCV panels, round-trip them through DuckDB and compressed Parquet, then compile a pybind11 C++20 return and drawdown kernel. Compare non-contiguous inputs with an independent NumPy calculation and reject invalid paths.
+3. Pin 72 vendor SHA-256 values for BTCUSDT and ETHUSDT. Verify each ZIP before parsing, enforce the full 2022–2024 UTC calendar and refuse a modified cache. The local import produced 2,192 instrument sessions.
