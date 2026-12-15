@@ -5,6 +5,12 @@
 
 Quant Ledger is a daily, multi-asset, event-driven backtester for long-only spot portfolios. It records the decision behind each order, simulates costs and liquidity, and reconciles positions and cash every session. The included strategy is a reproducible experiment. You can replace the signal without changing the execution engine.
 
+**[Download v1.0.2](https://github.com/heytt-satra/quant-ledger/releases/tag/v1.0.2)** · [Release checks and historical replay](https://github.com/heytt-satra/quant-ledger/actions/runs/49459390561) · [Standalone cloud run](https://github.com/heytt-satra/quant-ledger/actions/runs/49459821581)
+
+The release passed 35 tests on each CI target. A fresh GitHub-hosted Linux runner pulled the image by digest and replayed the pinned dataset. A separate Windows installation reproduced all 11 Parquet tables and the summary metrics within tolerance. See the [build journal](#build-journal) for the full sequence, including failed release gates and their fixes.
+
+![Historical BTC and ETH walk-forward results, passive comparison and doubled-cost sensitivity](docs/performance.png)
+
 ## Start here
 
 For a finished study, extract `historical.zip` from a release and open **study/report.html**. The charts and tables work offline. The ZIP includes the normalized bars and the full audit trail.
@@ -141,3 +147,11 @@ GROUP BY symbol ORDER BY symbol;
 10. Run the full workstation study and inspect the risk lock, per-symbol PnL and benchmark. Document execution assumptions, reproducible commands, the complete toolchain and recovery procedures.
 11. The v1.0.0 gate caught two missing blank lines in the README Python example before publication. Format the entire tree including Markdown, rerun the checks and cut v1.0.1 without changing the simulation.
 12. The v1.0.1 Linux container passed its offline smoke test but GHCR denied manifest publication. Use a single-platform image with a checksum-verified release archive fallback. Run the same independent cloud replay for either delivery path.
+13. Release [v1.0.2](https://github.com/heytt-satra/quant-ledger/releases/tag/v1.0.2) from commit `c11016f`. Publish the Linux CPython 3.13 wheel, SBOM and immutable image reference. Pull the image on another runner, execute the 72-archive study under resource limits and verify it offline. Attach the study ZIP and checksums.
+14. Build the Windows x64 CPython 3.13 wheel from the same revision. Install it into an isolated environment, replay the same settings and verify the downloaded Linux bundle. Compare all 11 tables with relative tolerance 1e-10 and absolute tolerance 1e-7. The input Parquet SHA-256 matched exactly. The packaged archive lists used different line endings, so their file hashes differ. All 72 vendor entries matched. Attach the Windows wheel and its separate checksum, then exercise the on-demand workflow with a fresh demo run.
+
+### Release references
+
+- The [study archive](https://github.com/heytt-satra/quant-ledger/releases/download/v1.0.2/historical.zip) has SHA-256 `ce905f74796fa5a8fba9e29f5787e29c212c61231ba93a767ef8d094c90cf768`.
+- The image is `ghcr.io/heytt-satra/quant-ledger@sha256:68c4387813b8d7d6f1d13aaeb40b675caa370036fcbcb2c1689f77a80cea7624`. Use the portion beginning with `sha256:` in Cloud replay.
+- On Windows x64 or compatible Linux x86-64 with CPython 3.13, download the matching wheel from the release, check its SHA-256 against `SHA256SUMS-Windows` or `SHA256SUMS` and install it in a clean virtual environment. For example, on Windows run `python -m pip install .\quant_ledger-1.0.2-cp313-cp313-win_amd64.whl`. Then run `quant-ledger verify study` from the extracted archive directory. For other Python versions, use the source installation above.
