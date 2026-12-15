@@ -86,10 +86,12 @@ from quant_ledger.data import fixture
 from quant_ledger.engine import Config, simulate
 from quant_ledger.research import metrics
 
+
 def weekly(snapshot):
     if snapshot.session.weekday() != 4:
         return None
     return {name: 0.8 / len(snapshot.symbols) for name in snapshot.symbols}
+
 
 config = Config(capital=50_000, fee_bps=3)
 result = simulate(fixture(), weekly, config)
@@ -137,3 +139,4 @@ GROUP BY symbol ORDER BY symbol;
 8. Build a versioned non-root Docker image, validate it offline, push it to GHCR and replay the historical study on a separate hosted runner by digest. Require a second offline verification before releasing the wheel, dependency SBOM, image reference, checksums and research archive.
 9. Independently rebuild cash and units from fills, confirm every execution used the next session and lagged volume, and reprice costs from the market panel. Test a changed fill even after rewriting its file checksum. Label the passive portfolio stop explicitly.
 10. Run the full workstation study and inspect the risk lock, per-symbol PnL and benchmark. Document execution assumptions, reproducible commands, the complete toolchain and recovery procedures.
+11. The v1.0.0 gate caught two missing blank lines in the README Python example before publication. Format the entire tree including Markdown, rerun the checks and cut v1.0.1 without changing the simulation.
